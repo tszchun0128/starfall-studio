@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <script id="local-entry">if(location.protocol==='file:')location.replace('Starfall Studio.html'+location.search)</script>
+  <script type="importmap" id="studio-versions">{
+  "imports": {
+    "./frame.js": "./frame.js?v=b9f9849b2be9",
+    "./movie.js": "./movie.js?v=b9f9849b2be9",
+    "./pointing.js": "./pointing.js?v=b9f9849b2be9",
+    "./art/greeting.js": "./art/greeting.js?v=b9f9849b2be9",
+    "./signs.js": "./signs.js?v=b9f9849b2be9",
+    "./clap.js": "./clap.js?v=b9f9849b2be9",
+    "./tracking.js": "./tracking.js?v=b9f9849b2be9",
+    "./vendor/three.js": "./vendor/three.js?v=b9f9849b2be9",
+    "./art/watercolor.js": "./art/watercolor.js?v=b9f9849b2be9",
+    "./art/star.js": "./art/star.js?v=b9f9849b2be9",
+    "./art/snowball.js": "./art/snowball.js?v=b9f9849b2be9",
+    "./art/noel.js": "./art/noel.js?v=b9f9849b2be9",
+    "./art/clay.js": "./art/clay.js?v=b9f9849b2be9",
+    "./art/ascii.js": "./art/ascii.js?v=b9f9849b2be9",
+    "./art/pixel.js": "./art/pixel.js?v=b9f9849b2be9",
+    "./render.js": "./render.js?v=b9f9849b2be9",
+    "./magic.js": "./magic.js?v=b9f9849b2be9",
+    "./camera.js": "./camera.js?v=b9f9849b2be9",
+    "./art/lights.js": "./art/lights.js?v=b9f9849b2be9",
+    "./art/ornaments.js": "./art/ornaments.js?v=b9f9849b2be9",
+    "./main.js": "./main.js?v=b9f9849b2be9"
+  }
+}</script>
+  <title>Starfall Studio</title>
+  <meta name="theme-color" content="#08132e">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cpath fill='%23ffdc75' d='m22 0 6 15 16 2-12 11 3 16-13-8-14 8 4-16L0 17l16-2Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css?v=b9f9849b2be9">
+</head>
+<body>
+  <main id="world" aria-label="Starfall interactive Christmas tree">
+    <div id="sky"></div>
+    <div id="camera"><video autoplay muted playsinline></video></div>
+    <div id="shade"></div>
+    <div id="seam"></div>
+    <canvas id="night" aria-hidden="true"></canvas>
+    <canvas id="tree" aria-hidden="true"></canvas>
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <canvas id="effects" aria-hidden="true"></canvas>
+
+    <div id="stage" role="group" aria-label="Drag or throw the star across, then drag the tree to turn it">
+      <button id="catch" aria-label="Toss the star"></button>
+      <div id="spin" tabindex="0" role="group" aria-label="Rotate tree with the left and right arrow keys"></div>
+    </div>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 44 44" aria-hidden="true"><path fill="currentColor" d="M19 2C21.6 16.2 23.8 19.4 35 22 23.8 24.6 21.6 27.7 19 42 16.1 27.7 14.5 24.8 2 22 14.4 19.1 16.1 16.2 19 2ZM35 1q1.1 7.4 7.7 8.5Q36 10.4 35 18q-.9-7.6-7.6-8.5Q34 8.4 35 1ZM36 29q.8 4.8 5 5.5-4.2.7-5 5.5-.7-4.8-5-5.5 4.3-.7 5-5.5"/></svg>
+        <span>Starfall <i>Studio</i></span>
+      </div>
+      <div id="tools">
+        <button id="record" class="glass" aria-label="Record scene" title="Record scene" aria-pressed="false"><i></i><span>Record</span></button>
+        <button id="hints" class="glass" title="Hide gesture hints" aria-label="Hide gesture hints" aria-pressed="true">
+          <svg viewBox="0 0 24 24"><path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3.1"/><path class="slash" d="M3 3l18 18"/></svg>
+        </button>
+        <button id="layout" class="glass" title="Switch to top and bottom" aria-label="Switch to top and bottom"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 12h18"/></svg></button>
+        <button id="more" class="glass" aria-expanded="false" aria-controls="extras" aria-label="More controls"><svg viewBox="0 0 24 24" style="fill:currentColor"><circle cx="5" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/><circle cx="19" cy="12" r="1.1"/></svg></button>
+        <div id="extras">
+          <label id="frame" class="glass" title="Frame size">
+            <svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.6"/></svg>
+            <span>Fit</span><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg>
+            <select aria-label="Frame size">
+              <option value="fit">Fit window</option>
+              <option value="16:9">16:9 · Widescreen</option>
+              <option value="16:10">16:10 · MacBook</option>
+              <option value="9:16">9:16 · Vertical</option>
+            </select>
+          </label>
+          <button id="save" class="glass" title="Save a picture of the tree" aria-label="Save a picture of the tree"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></svg><span>Save tree</span></button>
+          <button id="sound" class="glass" title="Enable sound" aria-label="Enable sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="muted" d="m16.5 10 5 5m0-5-5 5"/><path class="audible" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg></button>
+          <button id="reset" class="glass" title="Start over" aria-label="Start over"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4.3 9.5a8 8 0 1 1 .7 7"/></svg></button>
+          <button id="full" class="glass" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24"><path class="expand" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><path class="contract" d="M9 4v5H4m11-5v5h5M9 20v-5H4m11 5v-5h5"/></svg></button>
+        </div>
+      </div>
+    </header>
+    <section id="wish">
+      <h1>Make a <em>wish</em></h1>
+      <p id="instruction">Pinch the star and toss it to grow a tree.</p>
+      <div class="action">
+        <button id="enable" class="primary"><svg viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="13.5" height="13" rx="3"/><path d="m16 10 5.5-3.2v10.4L16 14Z"/></svg><span>Enable camera</span></button>
+        <p id="alternative">or drag the star with your mouse</p>
+      </div>
+    </section>
+    <div id="livePanel">
+      <button id="disable" class="glass" aria-label="Turn camera off"><span class="liveDot"></span><span id="handStatus">Camera on</span><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+      <p id="tip">Pinch the star, then flick right and let go.</p>
+      <p id="pointTip">Point with one finger to switch tools or trees.</p>
+    </div>
+    <nav id="modes" aria-label="Decorations">
+      <button data-mode="star" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m12 2 3.2 6.3 6.9 1-5 4.9 1.2 7-6.3-3.3-6.3 3.3 1.2-7-5-4.9 6.9-1Z"/></svg>Star</button>
+      <button data-mode="lights" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M1 4Q12 14 23 4M12 9v3M5 7 3 10m16-3 2 3"/><ellipse cx="12" cy="15" rx="2.2" ry="3.1"/><path d="M5.5 12c-1 2.5-3.6 3.6-4.1 3.3S.5 12.2 2 10.7c2-2 4.5-.8 3.5 1.3Zm13 0c1 2.5 3.6 3.6 4.1 3.3s.9-3.1-.6-4.6c-2-2-4.5-.8-3.5 1.3Z"/></svg>Lights</button>
+      <button data-mode="ornaments" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M10 10C7 6 4 3 2.6 5.3c-.8 1.3-.8 7.6 0 8.6C4 15.5 7 14 10 12M14 10c3-4 6-7 7.4-4.7.8 1.3.8 7.6 0 8.6C20 15.5 17 14 14 12"/><rect x="9.7" y="8.7" width="4.6" height="4.6" rx="1.3"/><path d="M11 13q-1 5-5 8l-1-3-3-.4 5-3M13 13q1 5 5 8l1-3 3-.4-5-3"/></svg>Ornaments</button>
+      <button id="snow" data-mode="snow" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 1v22M2.5 6.5l19 11m-19 0 19-11M9.1 3.1 12 6l2.9-2.9m-5.8 17.8L12 18l2.9 2.9M2.8 10.1 6.8 9 5.7 5m12.6 14-1.1-4 4-1.1m-18.4 0 4 1.1-1.1 4M18.3 5l-1.1 4 4 1.1"/></svg>Snow</button>
+    </nav>
+    <nav id="styles" aria-label="Tree style"></nav>
+    <button id="fold" class="glass" aria-controls="styles" aria-expanded="true" title="Hide tree styles" aria-label="Hide tree styles">
+      <span>Tree styles</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <div id="pointer" aria-hidden="true"></div>
+    <div id="status" role="status" aria-live="polite"></div>
+  </main>
+  <dialog id="take" aria-labelledby="takeTitle">
+    <div class="takeHead"><h2 id="takeTitle">Your recording</h2>
+      <button id="closeTake" aria-label="Close recording" class="glass"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+    </div>
+    <video controls playsinline></video>
+    <div class="takeFoot"><span id="takeInfo"></span><a id="download" class="primary" download>Save video</a></div>
+  </dialog>
+  <script type="module" id="studio-start">
+    if(location.protocol!=='file:'){
+      import('./main.js').catch(error=>{
+        console.error('Studio startup failed. Loading the standalone build.',error)
+        location.replace('./Starfall Studio.html'+location.search)
+      })
+    }
+  </script>
+</body>
+</html>
