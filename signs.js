@@ -20,7 +20,9 @@ function oneHand(h,s){
   const {xy:p,span:u}=h
   const d=(a,b)=>distance(p[a],p[b])
   const tucked=i=>d(0,i)<d(0,i-2)+.14*u
-  const extended=i=>d(0,i)>d(0,i-2)+.18*u && d(i,i-4)>.64*u
+  // A finger's base is three landmarks before its tip (8 → 5, 12 → 9).
+  // Check the V's spread separately from each finger's extension.
+  const extended=i=>d(0,i)>d(0,i-2)+.18*u && d(i,i-3)>.64*u
   if(!tucked(16)||!tucked(20))return
   if(extended(8)&&extended(12)&&d(8,12)>.42*u&&d(8,12)>d(6,10)*1.12){
     return {kind:'v',...mid(p[8],p[12])}

@@ -107,29 +107,70 @@ export function readGesture(points,videoWidth,videoHeight,rect){
 export function cameraControl({onStatus,onHand,onStop,onMouth,needsMouth}){
   const video=document.querySelector('video')
   const videoFrames=typeof video.requestVideoFrameCallback==='function'
-  const schedule=()=>videoFrames?video.requestVideoFrameCallback(frame):requestAnimationFrame(frame)
+  const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)
+  const sample=appleMobile?document.createElement('canvas').getContext('2d',{alpha:false}):null
   let faceEngine,paths,faceFailed=false
-  let stream,worker,engine,busy=false,active=false,token=0,raf=0,last=0,lastFrame=-1,url
+  let stream,worker,engine,busy=false,active=false,token=0,raf=0,callback=0,lastSignal=0,last=0,url
+  let workerDeadline=0
+  function cameraImage(){
+    if(!sample)return video
+    // Copy the upright picture before transferring it to the worker. Keep the
+    // full camera aspect ratio so the preview crop and mirror are applied once.
+    const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight))
+    const w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale)
+    const canvas=sample.canvas
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+    sample.drawImage(video,0,0,w,h)
+    return canvas
+  }
+  function videoTick(){
+    if(!active)return
+    callback=video.requestVideoFrameCallback(videoTick)
+    lastSignal=performance.now()
+    frame(lastSignal)
+  }
+  function checkFeed(){
+    if(!active)return
+    raf=requestAnimationFrame(checkFeed)
+    const now=performance.now()
+    if(worker && busy && workerDeadline && now>workerDeadline && !document.hidden){
+      useForeground(token,'Camera frame timed out')
+    }
+    // Some mobile video layers stop signalling frames after a rotation or
+    // interruption. Sample at up to 30 fps until the callbacks resume.
+    if((!videoFrames||now-lastSignal>220) && now-last>=32)frame(now)
+  }
+  function endWorker(){
+    workerDeadline=0
+    if(worker){
+      worker.onmessage=worker.onerror=null
+      worker.terminate()
+      worker=null
+    }
+    if(url)URL.revokeObjectURL(url)
+    url=null
+  }
   function stop(){
     token++
     active=false
-    if(videoFrames)video.cancelVideoFrameCallback(raf)
-    else cancelAnimationFrame(raf)
-    worker?.terminate()
+    if(videoFrames)video.cancelVideoFrameCallback?.(callback)
+    cancelAnimationFrame(raf)
+    endWorker()
     engine?.close()
     faceEngine?.close()
     faceEngine=null;faceFailed=false
-    worker=engine=null
-    if(url)URL.revokeObjectURL(url)
+    engine=null
     stream?.getTracks().forEach(track=>track.stop())
     stream=video.srcObject=null
-    lastFrame=-1
+    if(sample)sample.canvas.width=sample.canvas.height=0
     busy=false
     onStop()
   }
   function apply(landmarks,mouth,time){
     if(!active)return
     busy=false
+    workerDeadline=0
     const rect=localRect(video)
     const hands=landmarks.map(points=>readGesture(points,video.videoWidth,video.videoHeight,rect))
     onHand(hands,time)
@@ -139,41 +180,63 @@ export function cameraControl({onStatus,onHand,onStop,onMouth,needsMouth}){
     stop()
     onStatus('Hand tracking unavailable. You can still drag and toss.')
   }
+  async function useForeground(id,reason){
+    if(id!==token || (active&&!worker))return
+    busy=true
+    endWorker()
+    console.info('Using foreground hand detection.',reason)
+    try{
+      const hand=await buildTracker(paths)
+      if(id!==token){hand.close();return}
+      engine=hand
+      busy=false
+    }catch(e){
+      if(id!==token)return
+      if(!active)throw e
+      console.warn(e)
+      fail()
+    }
+  }
   function mouthError(error){
     faceFailed=true
     console.warn('Mouth tracker unavailable',error)
     onStatus('Mouth tracking unavailable. Toss the snowball by hand or drag it.')
   }
-  async function frame(now,metadata){
-    if(!active)return
-    raf=schedule()
-    const frameTime=metadata?.mediaTime??video.currentTime
-    if(busy||video.readyState<2||frameTime===lastFrame)return
-    // Capture timestamps keep velocity independent of worker latency. Only
-    // process fresh video frames, never queue old ones behind a slow inference.
-    const time=metadata?frameTime*1000:now
-    if(time<=last)return
-    busy=true;last=time;lastFrame=frameTime
+  async function frame(time){
+    // WebKit can deliver a changing camera picture with mediaTime fixed at
+    // zero. Both clocks above use performance.now() for increasing timestamps
+    // even across stream restarts and transitions between frame sources.
+    if(busy||video.readyState<2||!video.videoWidth||!video.videoHeight||time-last<10)return
+    busy=true;last=time
     const id=token
     if(worker){
-      createImageBitmap(video).then(image=>{
-        if(id!==token){image.close();return}
-        worker.postMessage({image,time,face:needsMouth()&&!faceFailed},[image])
-      }).catch(()=>{if(id===token)fail()})
+      const target=worker, face=needsMouth()&&!faceFailed
+      workerDeadline=time+(face?20000:4000)
+      let image
+      try{
+        image=await createImageBitmap(cameraImage())
+        if(id!==token||worker!==target){image.close();return}
+        target.postMessage({image,time,face},[image])
+      }catch(e){
+        image?.close()
+        if(target===worker)useForeground(id,e)
+      }
     }else{
       try{
         let lips=null
-        if(needsMouth()&&!faceFailed){
+        if(needsMouth()&&!faceFailed&&!faceEngine){
           try{
-            if(!faceEngine){
-              const model=await buildMouth(paths)
-              if(id!==token){model.close();return}
-              faceEngine=model
-            }
-            lips=lipMeasurements(faceEngine.detectForVideo(video,time))
+            const model=await buildMouth(paths)
+            if(id!==token){model.close();return}
+            faceEngine=model
           }catch(e){mouthError(e)}
         }
-        apply(engine.detectForVideo(video,time).landmarks,lips,time)
+        const image=cameraImage()
+        if(faceEngine&&needsMouth()&&!faceFailed){
+          try{lips=lipMeasurements(faceEngine.detectForVideo(image,time))}
+          catch(e){mouthError(e)}
+        }
+        apply(engine.detectForVideo(image,time).landmarks,lips,time)
       }
       catch(e){console.warn(e);fail()}
     }
@@ -185,10 +248,16 @@ export function cameraControl({onStatus,onHand,onStop,onMouth,needsMouth}){
     worker=new Worker(url)
     return new Promise((resolve,reject)=>{
       const timeout=setTimeout(()=>reject(Error('Tracker did not start')),12000)
-      worker.onerror=e=>{clearTimeout(timeout);if(active)fail();else reject(e.message)}
+      const id=token
+      const handleError=error=>{
+        clearTimeout(timeout)
+        if(active)useForeground(id,error)
+        else reject(error)
+      }
+      worker.onerror=e=>handleError(e.message)
       worker.onmessage=({data})=>{
         clearTimeout(timeout)
-        if(data.error){if(active)fail();else reject(data.error)}
+        if(data.error)handleError(data.error)
         else if(data.ready)resolve()
         else if(data.mouthError)mouthError(data.mouthError)
         else apply(data.landmarks,data.mouth,data.time)
@@ -212,19 +281,13 @@ export function cameraControl({onStatus,onHand,onStop,onMouth,needsMouth}){
       if(id!==token)return false
       paths=localPaths()
       try {await attemptWorker(paths)}
-      catch(e){
-        if(id!==token)return false
-        worker?.terminate()
-        worker=null
-        console.info('Using foreground hand detection.',e)
-        const hand=await buildTracker(paths)
-        if(id!==token){hand.close();return false}
-        engine=hand
-      }
+      catch(e){await useForeground(id,e)}
       if(id!==token)return false
       active=true
-      last=-1
-      raf=schedule()
+      last=-Infinity
+      lastSignal=performance.now()
+      if(videoFrames)callback=video.requestVideoFrameCallback(videoTick)
+      raf=requestAnimationFrame(checkFeed)
       return true
     }catch(e){
       if(id!==token)return false
