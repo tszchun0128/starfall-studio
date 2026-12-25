@@ -1,12 +1,16 @@
 # Starfall Studio
 
+[Play Starfall Studio](https://tszchun0128.github.io/starfall-studio/) · [Open in 9:16 portrait](https://tszchun0128.github.io/starfall-studio/?frame=9:16)
+
 Grow a Christmas tree with a flick of your hand, then dress it in lights, ornaments and snow. Choose from five art styles and record a video in portrait or landscape.
 
 ![Snowballs for the Classic, Clay, Pixel, ASCII and Watercolor trees](Snowball%20styles.png)
 
 ## Quick start
 
-On GitHub, select **Code → Download ZIP**, extract the archive and open **Starfall Studio.html** in Chrome. This single file contains the artwork, fonts, code, WASM runtimes and tracking models. Camera access is optional. A computer with WebGL 2 gives the fullest 3D effect.
+Open the [live studio](https://tszchun0128.github.io/starfall-studio/) and tap the star to grow your first tree. Choose **Enable camera** to play with hand gestures. You can also use a mouse or touchscreen.
+
+To play offline, select **Code → Download ZIP** on GitHub, extract the archive and open **Starfall Studio.html** in Chrome. This single file contains the artwork, fonts, code, WASM runtimes and tracking models. A computer with WebGL 2 gives the fullest 3D effect.
 
 ## Playing
 
